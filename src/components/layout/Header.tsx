@@ -14,11 +14,34 @@ interface HeaderProps {
 }
 
 export default function Header({ user, onSearch }: HeaderProps) {
+  const [currentUser, setCurrentUser] = useState(user ?? null)
   const [menuOpen, setMenuOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
   const [unreadMessages, setUnreadMessages] = useState<UnreadCountState | null>(null)
   const router = useRouter()
-  const userId = user?.id
+  const userId = currentUser?.id
+
+  useEffect(() => {
+    let active = true
+
+    // Sincronizar com cliente Supabase em tempo real caso o SSR não tenha lido os cookies
+    supabase.auth.getUser().then(({ data: { user: clientUser } }) => {
+      if (active && clientUser) {
+        setCurrentUser({ id: clientUser.id, email: clientUser.email })
+      }
+    })
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (active) {
+        setCurrentUser(session?.user ? { id: session.user.id, email: session.user.email } : null)
+      }
+    })
+
+    return () => {
+      active = false
+      subscription.unsubscribe()
+    }
+  }, [])
 
   useEffect(() => {
     if (!userId) return
@@ -95,7 +118,7 @@ export default function Header({ user, onSearch }: HeaderProps) {
             >
               Planos
             </Link>
-            {user ? (
+            {currentUser ? (
               <>
                 <Link
                   href="/anuncio/novo"
@@ -136,6 +159,7 @@ export default function Header({ user, onSearch }: HeaderProps) {
                   onClick={async () => {
                     const { supabase } = await import('@/lib/supabase/client')
                     await supabase.auth.signOut()
+                    setCurrentUser(null)
                     router.push('/')
                     router.refresh()
                   }}
@@ -193,7 +217,7 @@ export default function Header({ user, onSearch }: HeaderProps) {
             >
               Planos
             </Link>
-            {user ? (
+            {currentUser ? (
               <>
                 <Link href="/anuncio/novo" className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-green-900 font-semibold text-sm"
                   style={{ background: 'linear-gradient(135deg, #FEDF00, #FFB800)' }}
