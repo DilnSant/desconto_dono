@@ -180,6 +180,12 @@ export default function RegisterForm() {
         return
       }
 
+      // Se o Supabase retorna identities vazio, o usuário já existe
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setError('Este e-mail já está cadastrado. Faça login na sua conta ou use "Continuar com Google".')
+        return
+      }
+
       if (!data.session) {
         setEmailConfirmationPending(true)
         setAccountCreated(true)
